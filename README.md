@@ -4,6 +4,8 @@
 
 Enter your age, salary and housing plan. The tool projects every CPF account month by month to retirement, using the rules CPF Board publishes, and links each figure to its source.
 
+**[Try it live →](https://cpfwebsite.rookiebolt14090.workers.dev/)**
+
 ![The projection page in dark mode: projected total at 65, Retirement Account at 55 and accrued housing interest](docs/screenshots/projection-dark.png)
 
 > Illustrative projections only. Not financial advice.
