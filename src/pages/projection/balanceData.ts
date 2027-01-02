@@ -75,6 +75,53 @@ export function chartPoints(rows: readonly YearRow[]): ChartPoint[] {
   }));
 }
 
+/** A point of the stacked chart: every account as a number, so the bands add up to the total. */
+export type StackPoint = { age: number; total: number } & Record<BalanceSeriesKey, number>;
+
+/** The month before the Retirement Account is formed. */
+const MONTH_BEFORE_55 = AGE_55 * 12 - 1;
+
+/**
+ * The stacked chart's points: one a year, plus the month before 55, so the
+ * Special Account's move into the Retirement Account is drawn as the sudden
+ * change it is rather than a slope across the year.
+ */
+export function stackPoints(result: ProjectionResult): StackPoint[] {
+  return result.months
+    .filter(({ ageInMonths }) => ageInMonths % 12 === 0 || ageInMonths === MONTH_BEFORE_55)
+    .map(({ ageInMonths, closingBalances: b }) => ({
+      age: ageInMonths / 12,
+      oa: toDollars(b.ordinary),
+      sa: toDollars(b.special),
+      ma: toDollars(b.medisave),
+      ra: toDollars(b.retirement),
+      total: toDollars(b.ordinary + b.special + b.medisave + b.retirement),
+    }));
+}
+
+/**
+ * The points either side of 55, drawn as separate bands so nothing slopes or
+ * falls between them. The earlier side is held level for its last month, so
+ * the two meet.
+ */
+export function splitAt55(points: readonly StackPoint[]): { before: StackPoint[]; after: StackPoint[] } {
+  const before = points.filter((point) => point.age < AGE_55);
+  const after = points.filter((point) => point.age >= AGE_55);
+  const last = before.at(-1);
+  if (last && after.length) before.push({ ...last, age: AGE_55 });
+  return { before, after };
+}
+
+/** The height of the total's line at any age, between points included. */
+export function totalAt(points: readonly StackPoint[], age: number): number {
+  const next = points.findIndex((point) => point.age >= age);
+  if (next === -1) return points.at(-1)?.total ?? 0;
+  const b = points[next]!;
+  const a = points[next - 1];
+  if (!a || b.age === age) return b.total;
+  return a.total + ((age - a.age) / (b.age - a.age)) * (b.total - a.total);
+}
+
 /** A's and B's points merged by age; B's series are keyed `b_oa`, `b_sa`, ... */
 export function comparisonPoints(rowsA: readonly YearRow[], rowsB: readonly YearRow[]): ChartPoint[] {
   const byAge = new Map<number, ChartPoint>();

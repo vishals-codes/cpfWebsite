@@ -66,12 +66,10 @@ describe('headline figures', () => {
 });
 
 describe('HeadlineRow', () => {
-  it('renders three tiles with source links, leaving the rules stamp to the header', () => {
+  it('renders both tiles with source links, leaving the total and the rules stamp to the page', () => {
     const result = project(HDB);
     const html = renderToString(<HeadlineRow result={result} />);
     const t = text(html);
-    expect(t).toContain('Projected balances at 65');
-    expect(t).toContain(formatMoney(headlineFigures(result).total));
     expect(t).toContain('Retirement Account at 55');
     expect(t).toMatch(/Part of the \$[\d,]+ held across all accounts at 55/);
     expect(t).toContain('Accrued interest owed if sold at 65');

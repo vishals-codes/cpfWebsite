@@ -102,3 +102,12 @@ export function crossed(list: readonly Explainer[], from: number, to: number): E
   );
   return to > from ? passed.at(-1) : passed[0];
 }
+
+/** The chart's pointer moves in whole years, so an event is reached from within half of one. */
+const REACH_MONTHS = 6;
+
+/** The event the chart's marker is at, if any: the nearest within reach. */
+export function eventNear(list: readonly Explainer[], ageInMonths: number): Explainer | undefined {
+  const distance = (event: Explainer) => Math.abs(event.ageInMonths - ageInMonths);
+  return list.filter((event) => distance(event) < REACH_MONTHS).sort((a, b) => distance(a) - distance(b))[0];
+}

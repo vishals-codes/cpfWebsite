@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, userEvent } from '@/test/dom';
+import { render, screen, userEvent, within } from '@/test/dom';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
@@ -84,9 +84,16 @@ function renderPage(state: (typeof STATES)[string]) {
 
 describe.each(Object.entries(STATES))('%s', (_, state) => {
   it('has no axe violations', async () => {
+    const user = userEvent.setup();
     const { baseElement } = renderPage(state);
     expect(await violations(baseElement)).toEqual([]);
-  });
+    // axe skips what is hidden, so look at each detail tab in turn.
+    for (const tab of detailTabs()) {
+      await user.click(tab);
+      expect(await violations(baseElement), tab.textContent ?? '').toEqual([]);
+    }
+    // Six axe runs: under 2s on a laptop, over the default 5s on a CI machine.
+  }, 30_000);
 
   // A screen reader can list links away from the figures beside them, so each
   // name must say which figure it is for (KAN-75).
@@ -103,12 +110,22 @@ describe.each(Object.entries(STATES))('%s', (_, state) => {
       slider.focus();
       await user.keyboard('{Home}{End}');
       expect(screen.getByRole('region', { name: /What changed at/ })).toBeInTheDocument();
-      expect(screen.getByRole('region', { name: /^CPF rules as at 1 January 2027/ })).toBeInTheDocument();
     }
 
+    // Names must be unique across the whole page, so show every tab at once.
+    for (const panel of container.querySelectorAll<HTMLElement>('[role="tabpanel"]')) panel.hidden = false;
+    if (slider) {
+      expect(screen.getByRole('region', { name: /^CPF rules as at 1 January 2027/ })).toBeInTheDocument();
+    }
     expectNamedSourceLinks(container);
   });
 });
+
+/** The tabs under the inputs; none when there is no projection to detail. */
+function detailTabs(): HTMLElement[] {
+  const list = screen.queryByRole('tablist', { name: 'Projection detail' });
+  return list ? within(list).getAllByRole('tab') : [];
+}
 
 function expectNamedSourceLinks(container: Element) {
   const links = [...container.querySelectorAll<HTMLElement>('a[target="_blank"][href^="https:"]')];
@@ -126,6 +143,7 @@ describe('rules changelog', () => {
 
   it('is linked from the assumptions panel, and opens with no violations', async () => {
     const projection = renderPage(STATES['default projection']!);
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Assumptions' }));
     const link = screen.getByRole('link', { name: /^Rules changelog/ });
     const path = link.getAttribute('href')!;
     projection.unmount();

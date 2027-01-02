@@ -45,10 +45,10 @@ describe('BalanceChart with two scenarios', () => {
     expect(html.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
   });
 
-  it('has a legend for scenario as well as account', () => {
+  // The accounts' colours are keyed by the figures above the chart: see Stage.test.tsx.
+  it('has a legend for the scenarios', () => {
     expect(text).toContain('Scenario A: solid');
     expect(text).toContain('Scenario B: dashed');
-    expect(text).toContain('Ordinary Account');
     expect(text).toContain('dashed lines in the same account colours');
   });
 

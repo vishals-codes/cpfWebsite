@@ -62,24 +62,6 @@ export function age55Text(event: Age55Event): string {
   return `At 55 the Retirement Account is formed with ${from}${sum}. ${effect}${remainder}`;
 }
 
-/** The age-55 milestone, or undefined if the projection never reaches 55. */
-export function age55Milestone(result: ProjectionResult): Milestone | undefined {
-  for (const month of result.months) {
-    for (const event of month.events) {
-      if (event.kind === 'age-55-transition') {
-        return {
-          kind: 'age-55-transition',
-          age: Math.floor(month.ageInMonths / 12),
-          ageInMonths: month.ageInMonths,
-          label: MILESTONE_LABEL['age-55-transition'],
-          text: age55Text(event),
-        };
-      }
-    }
-  }
-  return undefined;
-}
-
 /** "41", or "41 and 3 months": an age in words, for a sentence. */
 export function ageInWords(ageInMonths: number): string {
   const years = Math.floor(ageInMonths / 12);

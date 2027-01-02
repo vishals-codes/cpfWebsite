@@ -1,6 +1,9 @@
 {
-  "name": "cpf-projection",
+  // Must match the Worker's name in the Cloudflare dashboard, or its builds fail.
+  "name": "cpfwebsite",
   "compatibility_date": "2027-01-01",
+  // Pull requests deploy with `wrangler preview`, which fails without this block.
+  "previews": {},
   "assets": {
     "directory": "./dist",
     // Every path serves index.html: the app picks the view from the URL (src/routes.ts).

@@ -4,10 +4,9 @@ import { cn } from '@/lib/cn';
 /**
  * Containers.
  *
- * Elevation is carried by a border and the surface step, not by shadow. A page
- * of stacked drop shadows reads as a dashboard of widgets; this tool is meant
- * to read as one continuous instrument, so `elevated` exists but is reserved
- * for things that genuinely float, like a popover.
+ * The surface step alone lifts a card off the canvas: no outline and no shadow,
+ * because a page of outlined boxes reads as a form. `elevated` is reserved for
+ * things that genuinely float, like a popover.
  */
 
 export interface CardProps extends ComponentPropsWithRef<'div'> {
@@ -18,7 +17,7 @@ export interface CardProps extends ComponentPropsWithRef<'div'> {
 }
 
 const TONES = {
-  flat: 'bg-surface border border-line',
+  flat: 'bg-surface',
   raised: 'bg-surface border border-line-strong',
   sunken: 'bg-surface-2 border border-line',
 } as const;
@@ -26,14 +25,14 @@ const TONES = {
 const PADDING = {
   none: '',
   sm: 'p-3',
-  md: 'p-4 sm:p-5',
+  md: 'p-4 sm:p-6',
   lg: 'p-5 sm:p-7',
 } as const;
 
 export function Card({ tone = 'flat', elevated = false, padding = 'md', className, ...props }: CardProps) {
   return (
     <div
-      className={cn('rounded-lg', TONES[tone], PADDING[padding], elevated && 'shadow-md', className)}
+      className={cn('rounded-xl', TONES[tone], PADDING[padding], elevated && 'shadow-md', className)}
       {...props}
     />
   );
@@ -54,7 +53,7 @@ export function CardHeader({ title, description, actions, as: Heading = 'h3', cl
   return (
     <div className={cn('flex items-start justify-between gap-4', className)}>
       <div className="flex min-w-0 flex-col gap-1">
-        <Heading className="text-[0.9375rem] leading-tight text-ink">{title}</Heading>
+        <Heading className="text-[1.125rem] leading-tight text-ink">{title}</Heading>
         {description ? <p className="text-[0.875rem] leading-snug text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

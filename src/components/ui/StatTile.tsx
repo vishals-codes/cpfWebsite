@@ -43,12 +43,7 @@ export function StatTile({
   className,
 }: StatTileProps) {
   return (
-    <div
-      className={cn(
-        'relative flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-surface p-4',
-        className,
-      )}
-    >
+    <div className={cn('relative flex min-w-0 flex-col gap-2 rounded-xl bg-surface p-4 sm:p-5', className)}>
       {accent ? (
         <span
           aria-hidden="true"
@@ -58,15 +53,15 @@ export function StatTile({
       ) : null}
 
       <div className="flex items-center gap-1.5">
-        <span className="text-[0.875rem] font-medium leading-tight text-ink-muted">{label}</span>
+        <span className="text-[0.875rem] leading-tight text-ink-muted">{label}</span>
         {info}
       </div>
 
       <div
         data-numeric
         className={cn(
-          'font-semibold leading-none tracking-tight text-ink tabular-nums',
-          size === 'lg' ? 'text-[2rem] sm:text-[2.25rem]' : 'text-[1.625rem]',
+          'leading-none font-medium text-ink tabular-nums',
+          size === 'lg' ? 'text-[2rem]' : 'text-[1.625rem]',
         )}
       >
         {value}

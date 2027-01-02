@@ -58,7 +58,7 @@ function Entry({ entry: { rules, previous, groups, reconfirmed } }: { entry: Cha
           {reconfirmed.map(({ title, sourceId }) => (
             <div key={title} className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[0.875rem] font-semibold text-ink">{title}</h3>
+                <h3 className="text-[0.875rem] text-ink">{title}</h3>
                 <SourceLink
                   sourceId={sourceId}
                   subject={`${title}, rules as at ${rules.label}`}

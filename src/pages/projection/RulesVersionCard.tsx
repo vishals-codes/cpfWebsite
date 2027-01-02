@@ -64,7 +64,7 @@ export function RulesVersionCard({
             ))}
             {diff.reconfirmed.map(({ title, sourceId }) => (
               <div key={title} className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-[0.875rem] font-semibold text-ink">{title}</h4>
+                <h4 className="text-[0.875rem] text-ink">{title}</h4>
                 <span className="flex items-center gap-2 text-[0.875rem] text-ink-muted">
                   Unchanged, on a newer page
                   <SourceLink

@@ -65,11 +65,11 @@ export function ChartFrame({
     <figure
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-summary`}
-      className={cn('flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 sm:p-5', className)}
+      className={cn('flex flex-col gap-3 rounded-xl bg-surface p-4 sm:p-6', className)}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <figcaption id={`${id}-title`} className="text-[0.9375rem] font-semibold leading-tight text-ink">
+          <figcaption id={`${id}-title`} className="text-[0.9375rem] font-medium leading-tight text-ink">
             {title}
           </figcaption>
           <p

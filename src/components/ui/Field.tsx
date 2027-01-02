@@ -51,8 +51,13 @@ export function Field({
         required,
       }}
     >
-      <div className={cn('flex flex-col gap-1.5', className)}>
-        <div className={cn('flex items-baseline justify-between gap-3', labelHidden && 'sr-only-abs')}>
+      <div className={cn('flex flex-col gap-2', className)}>
+        <div
+          className={cn(
+            'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2',
+            labelHidden && 'sr-only-abs',
+          )}
+        >
           <label htmlFor={controlId} className="text-[0.875rem] font-medium text-ink">
             {label}
             {required ? (
@@ -61,7 +66,8 @@ export function Field({
               </span>
             ) : null}
           </label>
-          {labelAside ? <span className="shrink-0">{labelAside}</span> : null}
+          {/* The negative margin keeps a chip from pushing its input below its neighbours'. */}
+          {labelAside ? <span className="-my-1 shrink-0">{labelAside}</span> : null}
         </div>
 
         {children}

@@ -9,7 +9,7 @@ import { ALL_SERIES, SERIES } from '@/theme/series';
  * alternate 45° and 135° down the series order, so adjacent series differ in
  * direction as well as hue.
  *
- * Render once inside a Recharts chart as a child, then reference with
+ * Render once inside a chart's SVG, then reference with
  * `fill={`url(#${SERIES.oa.pattern})`}`.
  */
 export function ChartTextures() {

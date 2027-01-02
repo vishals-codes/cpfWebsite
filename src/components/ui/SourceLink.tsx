@@ -60,15 +60,15 @@ export function SourceLink({
       </span>
       <svg
         aria-hidden="true"
-        width="10"
-        height="10"
+        width="12"
+        height="12"
         viewBox="0 0 10 10"
         className="shrink-0 opacity-70 group-hover:opacity-100"
       >
         <path
           d="M3.5 1.5h5v5M8.5 1.5 3 7M6.5 8.5h-5v-5"
           stroke="currentColor"
-          strokeWidth="1.2"
+          strokeWidth="1.25"
           fill="none"
           strokeLinecap="round"
           strokeLinejoin="round"

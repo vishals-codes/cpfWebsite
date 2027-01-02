@@ -76,7 +76,7 @@ function Header({ ruleSet, startMonth }: { ruleSet?: RuleSet | undefined; startM
           >
             <LogoMark />
           </span>
-          <span className="truncate text-sm font-semibold text-ink">CPF Projection</span>
+          <span className="truncate text-sm font-medium text-ink">CPF Projection</span>
         </div>
 
         <div className="flex items-center gap-3">

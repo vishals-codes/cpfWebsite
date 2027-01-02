@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { projectDraft } from '@/engine/project';
 import type { ProjectionResult } from '@/engine/types';
 import { DEFAULT_FORM, toDraft, type FormValues } from './form';
-import { age55Milestone, ageInWords, milestones } from './milestones';
+import { ageInWords, milestones } from './milestones';
 
 function run(form: Partial<FormValues> = {}): ProjectionResult {
   const outcome = projectDraft(toDraft({ ...DEFAULT_FORM, ...form }, '2026-10'));
@@ -10,7 +10,10 @@ function run(form: Partial<FormValues> = {}): ProjectionResult {
   return outcome.result;
 }
 
-describe('age55Milestone', () => {
+const age55Milestone = (result: ProjectionResult) =>
+  milestones(result).find((m) => m.kind === 'age-55-transition');
+
+describe('the age-55 milestone', () => {
   it('reads the transition from the engine event, at the age it happens', () => {
     const milestone = age55Milestone(run());
     expect(milestone?.age).toBe(55);

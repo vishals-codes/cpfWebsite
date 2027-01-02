@@ -141,17 +141,21 @@ export function Tab({
 export function TabPanel({
   value,
   className,
+  keepMounted = false,
   children,
 }: {
   value: string;
   className?: string;
+  /** Renders the panel hidden while unselected, so its state and any link into it survive. */
+  keepMounted?: boolean;
   children: ReactNode;
 }) {
   const { baseId, value: selectedValue } = useTabs();
-  if (value !== selectedValue) return null;
+  if (value !== selectedValue && !keepMounted) return null;
   return (
     <div
       role="tabpanel"
+      hidden={value !== selectedValue}
       id={`${baseId}-panel-${value}`}
       aria-labelledby={`${baseId}-tab-${value}`}
       tabIndex={0}

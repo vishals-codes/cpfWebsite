@@ -12,24 +12,27 @@ import {
   SourceLink,
 } from '@/components/ui';
 import type { ProjectionResult } from '@/engine/types';
+import { cn } from '@/lib/cn';
 import { formatAgeMonths, formatMoney, formatPercent, formatMonth } from '@/lib/format';
-import { SERIES } from '@/theme/series';
+import { BALANCE_SERIES, SERIES } from '@/theme/series';
+import { ACCOUNT_OF } from './balanceData';
 import { crossed, explainers, type Explainer } from './explainers';
+import { ageInWords } from './milestones';
 import { nextAgeInMonths, readoutAt, timelineMarks, type TimelineReadout } from './timelineState';
 
 /**
- * Scrubbable timeline with a readout of the projection's state at that age.
+ * The age scrubber under the chart, and the events along it.
  *
  * Keys: arrows step a year, Shift+arrows a month, Page Up/Down five years,
- * Home/End the ends. The readout is a lookup into the computed months, so
- * dragging never re-runs the engine. The live region waits for the thumb to
+ * Home/End the ends. Everything it drives is a lookup into the computed months,
+ * so dragging never re-runs the engine. The live region waits for the thumb to
  * settle before announcing, so a screen reader is not flooded mid-drag.
  *
  * Moving the slider past a jump in the balances opens a short explainer of
- * the rule behind it (see `explainers.ts`). Only the slider opens one: the
- * chart also moves the age as the pointer passes over it, and an explainer
- * appearing for every hover would be noise. The explainer is read out with
- * the readout once the slider settles, and never takes focus.
+ * the rule behind it (see `explainers.ts`), and so does its button, which sends
+ * the chart's marker to it. Pointing at the chart also moves the age, but opens nothing: an explainer appearing for every hover
+ * would be noise. The explainer is read out with the readout once the slider
+ * settles, and never takes focus.
  */
 
 const ANNOUNCE_AFTER_MS = 400;
@@ -60,17 +63,20 @@ export function Timeline({ result, ageInMonths, onAgeChange }: TimelineProps) {
       setAnnouncement(spoken(readout) + (fresh ? ` What changed: ${fresh.text}` : ''));
     }, ANNOUNCE_AFTER_MS);
     return () => clearTimeout(timer);
-    // The readout is derived from these two; depending on the object would re-fire every render.
+    // The readout is derived from these; depending on the object would re-fire every render.
+    // `explainer` is here so a button pressed at its own age is still read out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, ageInMonths]);
+  }, [result, ageInMonths, explainer]);
+
+  const open = (next: Explainer) => {
+    setOpened({ result, explainer: next });
+    unannounced.current = next;
+  };
 
   /** Every slider move goes through here, so passing a jump opens its explainer. */
   const move = (next: number) => {
     const hit = crossed(list, ageInMonths, next);
-    if (hit) {
-      setOpened({ result, explainer: hit });
-      unannounced.current = hit;
-    }
+    if (hit) open(hit);
     onAgeChange(next);
   };
 
@@ -85,34 +91,55 @@ export function Timeline({ result, ageInMonths, onAgeChange }: TimelineProps) {
   const marks = timelineMarks(result).filter((mark) => mark.value >= min && mark.value <= max);
 
   return (
-    <Card>
-      <CardHeader
-        as="h3"
-        title="At a chosen age"
-        description="Drag, or use the arrow keys: a year per press, a month with Shift, five years with Page Up and Page Down."
+    <div className="flex flex-col gap-4">
+      <Slider
+        aria-label="Age on the timeline"
+        // Lines the thumb up with the chart's plot above it: the y-axis on the
+        // left and the chart's margin on the right, each less half a thumb.
+        className="pr-[2px] pl-[42px]"
+        value={ageInMonths}
+        onValueChange={move}
+        onKeyDown={onKeyDown}
+        min={min}
+        max={max}
+        step={1}
+        valueLabel={
+          readout ? `Age ${formatAgeMonths(ageInMonths)}, ${formatMonth(readout.month)}` : undefined
+        }
+        ticks={marks.length > 0 ? marks : undefined}
       />
-      <CardBody className="flex flex-col gap-4">
-        <Slider
-          aria-label="Age on the timeline"
-          value={ageInMonths}
-          onValueChange={move}
-          onKeyDown={onKeyDown}
-          min={min}
-          max={max}
-          step={1}
-          valueLabel={
-            readout ? `Age ${formatAgeMonths(ageInMonths)}, ${formatMonth(readout.month)}` : undefined
-          }
-          readout={readout ? `Age ${formatAgeMonths(ageInMonths)} · ${formatMonth(readout.month)}` : null}
-          minLabel={result.input.startAge}
-          maxLabel={result.input.endAge}
-          ticks={marks.length > 0 ? marks : undefined}
-        />
-        {explainer ? <ExplainerPanel explainer={explainer} onClose={() => setOpened(null)} /> : null}
-        {readout ? <ReadoutPanel readout={readout} /> : null}
-        <LiveRegion>{announcement}</LiveRegion>
-      </CardBody>
-    </Card>
+      {list.length > 0 ? (
+        <ol aria-label="What happens along the way" className="flex flex-wrap gap-2">
+          {list.map((each, index) => {
+            const current = explainer === each;
+            return (
+              <li key={`${each.kind}-${each.ageInMonths}-${index}`}>
+                <button
+                  type="button"
+                  aria-pressed={current}
+                  onClick={() => {
+                    open(each);
+                    onAgeChange(each.ageInMonths);
+                  }}
+                  className={cn(
+                    'rounded-md px-3 py-2 text-left text-[0.875rem] leading-tight font-medium text-ink',
+                    'transition-colors duration-100',
+                    current ? 'bg-surface-3' : 'bg-surface-2 hover:bg-surface-3',
+                  )}
+                >
+                  {each.title} {/* On its own line, so five events fit one row on a desktop. */}
+                  <span className="block font-normal text-ink-muted" data-numeric>
+                    at {formatAgeMonths(each.ageInMonths)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      {explainer ? <ExplainerPanel explainer={explainer} onClose={() => setOpened(null)} /> : null}
+      <LiveRegion>{announcement}</LiveRegion>
+    </div>
   );
 }
 
@@ -129,19 +156,18 @@ function spoken(readout: TimelineReadout): string {
 
 /**
  * The rule behind a jump the slider just passed. A labelled region rather than
- * a floating overlay: it pushes the readout down instead of covering it, so
- * nothing on the card is hidden, and it reads in order after the slider.
+ * a floating overlay: it sits below the slider and the buttons, so neither
+ * moves under the pointer, and it reads in order after them.
  */
 function ExplainerPanel({ explainer, onClose }: { explainer: Explainer; onClose: () => void }) {
   const title = `What changed at ${formatAgeMonths(explainer.ageInMonths)}: ${explainer.title}`;
   return (
     <section
       aria-label={title}
-      className="relative flex flex-col gap-2 rounded-md bg-accent-soft py-3 pr-4 pl-4 text-[0.875rem] leading-relaxed text-ink"
+      className="flex flex-col gap-2 rounded-lg bg-surface-2 p-4 text-[0.875rem] leading-relaxed text-ink"
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-accent" />
-      <h4 className="font-semibold">{title}</h4>
-      <p>{explainer.text}</p>
+      <h3>{title}</h3>
+      <p className="max-w-3xl">{explainer.text}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {explainer.sourceId ? (
           <SourceLink
@@ -158,101 +184,95 @@ function ExplainerPanel({ explainer, onClose }: { explainer: Explainer; onClose:
   );
 }
 
-function ReadoutPanel({ readout }: { readout: TimelineReadout }) {
-  const { balances, allocationShares, housing } = readout;
-  const balanceItems = [
-    { key: 'oa', value: balances.ordinary },
-    { key: 'sa', value: balances.special },
-    { key: 'ma', value: balances.medisave },
-    { key: 'ra', value: balances.retirement },
-  ] as const;
+/**
+ * What was going in, and what a home had used, in the month at the chosen age.
+ * The balances themselves are beside the chart, so they are not repeated here.
+ */
+export function MonthCard({ result, ageInMonths }: { result: ProjectionResult; ageInMonths: number }) {
+  const readout = readoutAt(result, ageInMonths);
+  if (!readout) return null;
+  const { allocationShares, housing } = readout;
 
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-      <section aria-label="Balances" className="flex flex-col gap-1">
-        <h4 className="text-[0.875rem] font-semibold text-ink">Balances</h4>
-        <DefinitionList
-          items={[
-            ...balanceItems.map(({ key, value }) => ({
-              term: SERIES[key].label,
-              value: <Money value={value} />,
-              swatch: SERIES[key].color,
-            })),
-            { term: 'Total', value: <Money value={readout.total} /> },
-          ]}
-        />
-      </section>
-
-      <section aria-label="Rates this month" className="flex flex-col gap-1">
-        <h4 className="text-[0.875rem] font-semibold text-ink">Rates this month</h4>
-        {readout.contributionRate === null || !allocationShares ? (
-          <p className="text-[0.875rem] text-ink-muted">No wages subject to CPF this month.</p>
-        ) : (
-          <DefinitionList
-            items={[
-              {
-                term: 'Contribution, of wage',
-                value: <Percent value={readout.contributionRate} digits={1} />,
-              },
-              { term: 'Employee', value: <Percent value={readout.employeeRate ?? 0} digits={1} /> },
-              { term: 'Employer', value: <Percent value={readout.employerRate ?? 0} digits={1} /> },
-              ...balanceItems
-                .filter(({ key }) => allocationShares[ACCOUNT[key]] > 0)
-                .map(({ key }) => ({
-                  term: `To ${SERIES[key].short}`,
-                  value: <Percent value={allocationShares[ACCOUNT[key]]} digits={1} />,
+    <Card>
+      <CardHeader
+        as="h3"
+        title={`The month you are ${ageInWords(ageInMonths)}`}
+        description={`${formatMonth(readout.month)}. Move the slider or point at the chart to change the age.`}
+      />
+      <CardBody className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
+        <section aria-label="Rates this month" className="flex flex-col gap-1">
+          <h4 className="text-[0.9375rem] text-ink">Going into CPF</h4>
+          {readout.contributionRate === null || !allocationShares ? (
+            <p className="text-[0.875rem] text-ink-muted">No wages subject to CPF this month.</p>
+          ) : (
+            <DefinitionList
+              items={[
+                {
+                  term: 'Contribution, of wage',
+                  value: <Percent value={readout.contributionRate} digits={1} />,
+                },
+                { term: 'Employee', value: <Percent value={readout.employeeRate ?? 0} digits={1} /> },
+                { term: 'Employer', value: <Percent value={readout.employerRate ?? 0} digits={1} /> },
+                ...BALANCE_SERIES.filter((key) => allocationShares[ACCOUNT_OF[key]] > 0).map((key) => ({
+                  term: `To ${SERIES[key].label}`,
+                  value: <Percent value={allocationShares[ACCOUNT_OF[key]]} digits={1} />,
                   swatch: SERIES[key].color,
                 })),
-            ]}
-          />
-        )}
-
-        {readout.voluntaryRefund ? (
-          <>
-            <h4 className="mt-3 text-[0.875rem] font-semibold text-ink">Voluntary refund this month</h4>
-            <DefinitionList
-              items={[
-                { term: 'Paid back into CPF', value: formatMoney(readout.voluntaryRefund.refunded) },
-                { term: 'Reduced the CPF used', value: formatMoney(readout.voluntaryRefund.toPrincipal) },
-                { term: 'Reduced accrued interest', value: formatMoney(readout.voluntaryRefund.toInterest) },
-                { term: 'Still owed on sale', value: formatMoney(readout.voluntaryRefund.refundableAfter) },
               ]}
             />
-          </>
-        ) : null}
+          )}
 
-        {readout.bonus ? (
-          <>
-            <h4 className="mt-3 text-[0.875rem] font-semibold text-ink">Bonus this month</h4>
+          {readout.bonus ? (
+            <>
+              <h4 className="mt-3 text-[0.9375rem] text-ink">Bonus this month</h4>
+              <DefinitionList
+                items={[
+                  { term: 'Bonus paid', value: formatMoney(readout.bonus.paid) },
+                  { term: 'Subject to CPF', value: formatMoney(readout.bonus.subjectToCpf) },
+                  { term: 'CPF on the bonus', value: formatMoney(readout.bonus.contribution) },
+                ]}
+              />
+            </>
+          ) : null}
+        </section>
+
+        <section aria-label="Housing this month" className="flex flex-col gap-1">
+          <h4 className="text-[0.9375rem] text-ink">CPF used for a home</h4>
+          {housing ? (
             <DefinitionList
               items={[
-                { term: 'Bonus paid', value: formatMoney(readout.bonus.paid) },
-                { term: 'Subject to CPF', value: formatMoney(readout.bonus.subjectToCpf) },
-                { term: 'CPF on the bonus', value: formatMoney(readout.bonus.contribution) },
+                { term: 'CPF used for housing', value: <Money value={housing.principalUsed} /> },
+                {
+                  term: 'Accrued interest',
+                  value: <Money value={housing.accruedInterest} />,
+                  swatch: SERIES.accrued.color,
+                },
+                { term: 'Refundable on sale', value: <Money value={housing.refundable} /> },
               ]}
             />
-          </>
-        ) : null}
+          ) : (
+            <p className="text-[0.875rem] text-ink-muted">No CPF used for housing by this age.</p>
+          )}
 
-        <h4 className="mt-3 text-[0.875rem] font-semibold text-ink">Accrued interest</h4>
-        {housing ? (
-          <DefinitionList
-            items={[
-              { term: 'CPF used for housing', value: <Money value={housing.principalUsed} /> },
-              {
-                term: 'Accrued interest',
-                value: <Money value={housing.accruedInterest} />,
-                swatch: SERIES.accrued.color,
-              },
-              { term: 'Refundable on sale', value: <Money value={housing.refundable} /> },
-            ]}
-          />
-        ) : (
-          <p className="text-[0.875rem] text-ink-muted">No CPF used for housing by this age.</p>
-        )}
-      </section>
-    </div>
+          {readout.voluntaryRefund ? (
+            <>
+              <h4 className="mt-3 text-[0.9375rem] text-ink">Voluntary refund this month</h4>
+              <DefinitionList
+                items={[
+                  { term: 'Paid back into CPF', value: formatMoney(readout.voluntaryRefund.refunded) },
+                  { term: 'Reduced the CPF used', value: formatMoney(readout.voluntaryRefund.toPrincipal) },
+                  {
+                    term: 'Reduced accrued interest',
+                    value: formatMoney(readout.voluntaryRefund.toInterest),
+                  },
+                  { term: 'Still owed on sale', value: formatMoney(readout.voluntaryRefund.refundableAfter) },
+                ]}
+              />
+            </>
+          ) : null}
+        </section>
+      </CardBody>
+    </Card>
   );
 }
-
-const ACCOUNT = { oa: 'ordinary', sa: 'special', ma: 'medisave', ra: 'retirement' } as const;

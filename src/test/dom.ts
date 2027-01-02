@@ -34,5 +34,18 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     }) as MediaQueryList;
 }
 
-export { render, screen, act, waitFor } from '@testing-library/react';
+// Also missing from jsdom, which has no layout: every chart gets one fixed size.
+if (typeof window !== 'undefined' && !window.ResizeObserver) {
+  window.ResizeObserver = class implements ResizeObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      const contentRect = { top: 0, left: 0, width: 800, height: 320 } as DOMRectReadOnly;
+      this.callback([{ target, contentRect } as unknown as ResizeObserverEntry], this);
+    }
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+export { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 export { default as userEvent } from '@testing-library/user-event';

@@ -20,8 +20,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-2.5 text-[0.875rem] gap-1.5 rounded-sm',
-  md: 'h-9.5 px-3.5 text-sm gap-2 rounded-md',
+  sm: 'h-8 px-3 text-[0.875rem] gap-2 rounded-sm',
+  md: 'h-10 px-4 text-sm gap-2 rounded-md',
   lg: 'h-11 px-5 text-[0.9375rem] gap-2 rounded-md',
 };
 
@@ -85,7 +85,7 @@ export interface IconButtonProps extends Omit<ButtonProps, 'iconStart' | 'iconEn
 
 const ICON_SIZES: Record<ButtonSize, string> = {
   sm: 'size-8 rounded-sm',
-  md: 'size-9.5 rounded-md',
+  md: 'size-10 rounded-md',
   lg: 'size-11 rounded-md',
 };
 

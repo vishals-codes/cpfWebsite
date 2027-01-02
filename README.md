@@ -4,7 +4,7 @@
 
 Enter your age, salary and housing plan. The tool projects every CPF account month by month to retirement, using the rules CPF Board publishes, and links each figure to its source.
 
-![The projection page in dark mode: projected total at 65, Retirement Account at 55 and accrued housing interest](docs/screenshots/projection-dark.png)
+![The projection page in dark mode: the projected total and four account balances above a stacked chart, with an age slider beneath it](docs/screenshots/projection-dark.png)
 
 > Illustrative projections only. Not financial advice.
 
@@ -12,6 +12,7 @@ Enter your age, salary and housing plan. The tool projects every CPF account mon
 
 - **Month-by-month projection.** Covers the Ordinary, Special, MediSave and Retirement Accounts from your current age to 65: contributions, allocation by age band, base and extra interest, the Basic Healthcare Sum cap, and the age-55 transition.
 - **Housing built in.** Models HDB or bank loans, the downpayment and instalments paid from CPF, the $20,000 Ordinary Account retention, accrued interest, and what you'd refund to CPF if you sell.
+- **Move through the years.** Drag the age slider or point at the chart, and the total and every account follow.
 - **Side-by-side scenarios.** Change one thing, such as a cheaper flat or a bank loan, and see the difference at 55 and 65.
 - **Explained, not just calculated.** The chart marks every jump (BHS reached, Retirement Account formed, loan repaid) and says why it happened.
 - **CPF LIFE estimates.** Monthly payouts from 65 on the Standard and Escalating plans.
@@ -24,7 +25,7 @@ Enter your age, salary and housing plan. The tool projects every CPF account mon
 
 <table>
   <tr>
-    <td width="66%"><img src="docs/screenshots/chart.png" alt="Balance chart with numbered milestone markers and their explanations"></td>
+    <td width="66%"><img src="docs/screenshots/chart.png" alt="Stacked balance chart at age 55, with the event there named and an explanation of the change"></td>
     <td width="34%"><img src="docs/screenshots/mobile.png" alt="The projection on a phone"></td>
   </tr>
   <tr>
@@ -59,7 +60,7 @@ The full rule-by-rule reference is in [docs/engine.md](docs/engine.md).
 
 |                    |                                                                                                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tests**          | 942 tests across 64 files, checked against CPF Board's worked examples                                                                                                         |
+| **Tests**          | 951 tests across 64 files, checked against CPF Board's worked examples                                                                                                         |
 | **Property tests** | [fast-check](https://fast-check.dev) generates inputs across the whole valid range. It checks that money is conserved, no balance goes negative, and results are deterministic |
 | **Performance**    | A full two-scenario recomputation (age 22 to 65, monthly) has a 50ms budget, asserted in CI. It takes about 8ms                                                                |
 | **Accessibility**  | axe checks light and dark themes in CI. See the [audit](docs/accessibility-audit.md)                                                                                           |
@@ -67,7 +68,7 @@ The full rule-by-rule reference is in [docs/engine.md](docs/engine.md).
 
 ## Tech stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · Recharts · Framer Motion · Vitest · fast-check
+React 19 · TypeScript · Vite · Tailwind CSS v4 · visx · Framer Motion · Vitest · fast-check
 
 All computation runs in the browser, with no backend.
 

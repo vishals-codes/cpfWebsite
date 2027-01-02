@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   Badge,
-  Callout,
   Disclosure,
   Field,
   MoneyInput,
@@ -11,8 +10,10 @@ import {
   Select,
   Slider,
   SourceLink,
+  type SliderProps,
 } from '@/components/ui';
 import { INPUT_LIMITS, type HousingPlanChoice } from '@/engine/validate';
+import { cn } from '@/lib/cn';
 import { formatMoney } from '@/lib/format';
 import { sourceFor, type RuleSet } from '@/rules';
 import {
@@ -79,12 +80,13 @@ export function InputPanel({ values, onChange, errors, rules, changed }: InputPa
 
   return (
     <form
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-8"
       // Nothing to submit: the projection follows every change.
       onSubmit={(event) => event.preventDefault()}
       noValidate
     >
-      <Group legend="About you">
+      {/* The quick controls: everything a projection needs, in one row. */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="Current age"
           hint={`${INPUT_LIMITS.minimumAge} to ${INPUT_LIMITS.maximumAge}.`}
@@ -100,6 +102,14 @@ export function InputPanel({ values, onChange, errors, rules, changed }: InputPa
             max={INPUT_LIMITS.maximumAge}
             groupDigits={false}
             suffix="years"
+          />
+          <QuickSlider
+            aria-label="Adjust age"
+            value={values.currentAge ?? INPUT_LIMITS.minimumAge}
+            onValueChange={(currentAge) => onChange({ currentAge })}
+            min={INPUT_LIMITS.minimumAge}
+            max={INPUT_LIMITS.maximumAge}
+            valueLabel={values.currentAge === null ? 'Not set' : `${values.currentAge} years`}
           />
         </Field>
 
@@ -124,11 +134,20 @@ export function InputPanel({ values, onChange, errors, rules, changed }: InputPa
             min={0}
             suffix="/month"
           />
+          <QuickSlider
+            aria-label="Adjust salary"
+            value={values.monthlySalary ?? SALARY_SLIDER.min}
+            onValueChange={(monthlySalary) => onChange({ monthlySalary })}
+            {...SALARY_SLIDER}
+            valueLabel={
+              values.monthlySalary === null ? 'Not set' : `${formatMoney(values.monthlySalary)} a month`
+            }
+          />
         </Field>
 
         <Field
           label="Expected salary growth a year"
-          hint={`Default ${DEFAULT_SALARY_GROWTH_PERCENT}%: assumes your salary stays as it is today. Enter your own expectation to see the effect of pay rises; ${INPUT_LIMITS.minimumSalaryGrowthPercent}% to ${INPUT_LIMITS.maximumSalaryGrowthPercent}%.`}
+          hint={`Default ${DEFAULT_SALARY_GROWTH_PERCENT}%: assumes your salary stays as it is today.`}
           required
           labelAside={mark('salaryGrowthPercent')}
           error={errorFor('salaryGrowthPercent')}
@@ -140,8 +159,218 @@ export function InputPanel({ values, onChange, errors, rules, changed }: InputPa
             min={INPUT_LIMITS.minimumSalaryGrowthPercent}
             max={INPUT_LIMITS.maximumSalaryGrowthPercent}
           />
+          <QuickSlider
+            aria-label="Adjust growth"
+            value={values.salaryGrowthPercent ?? DEFAULT_SALARY_GROWTH_PERCENT}
+            onValueChange={(salaryGrowthPercent) => onChange({ salaryGrowthPercent })}
+            min={INPUT_LIMITS.minimumSalaryGrowthPercent}
+            max={INPUT_LIMITS.maximumSalaryGrowthPercent}
+            step={0.5}
+            valueLabel={
+              values.salaryGrowthPercent === null ? 'Not set' : `${values.salaryGrowthPercent} percent a year`
+            }
+          />
         </Field>
 
+        <div className="flex flex-col gap-2">
+          <SegmentedControl<HousingPlanChoice>
+            label="Housing plan"
+            labelHidden={false}
+            block
+            value={values.housingPlan}
+            onValueChange={(housingPlan) => onChange({ housingPlan })}
+            options={[
+              { value: 'none', label: 'None' },
+              { value: 'hdb-loan', label: 'HDB loan' },
+              { value: 'bank-loan', label: 'Bank loan' },
+            ]}
+          />
+          <p className="text-[0.75rem] leading-snug text-ink-subtle">
+            {housing ? 'Fill in the home below.' : 'Choose a loan to add a home to the projection.'}
+          </p>
+          {changed?.has('housingPlan') ? (
+            <span className="self-start">
+              <ChangedMark what="Housing plan" />
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Only with a plan: hidden fields are neither shown nor validated. */}
+      {housing ? (
+        <Group legend="Your home">
+          <Field
+            label="Property price"
+            required
+            labelAside={mark('propertyPrice')}
+            error={errorFor('propertyPrice')}
+          >
+            <MoneyInput
+              value={values.propertyPrice}
+              onValueChange={(propertyPrice) => onChange({ propertyPrice })}
+              onBlur={markTouched('propertyPrice')}
+              min={0}
+              step={1_000}
+            />
+          </Field>
+
+          <Field
+            label="Age at purchase"
+            hint="From your current age up to the end of the projection."
+            required
+            labelAside={mark('purchaseAge')}
+            error={errorFor('purchaseAge')}
+          >
+            <NumericInput
+              value={values.purchaseAge}
+              onValueChange={(purchaseAge) => onChange({ purchaseAge })}
+              onBlur={markTouched('purchaseAge')}
+              groupDigits={false}
+              suffix="years"
+            />
+          </Field>
+
+          <Field
+            label="Downpayment"
+            hint={`The whole downpayment, at least ${pct(1 - loanLimits.maximumLoanToValue)} of the price: ${values.housingPlan === 'bank-loan' ? 'a bank loan' : 'an HDB loan'} covers up to ${pct(loanLimits.maximumLoanToValue)}. The loan is the price less this.`}
+            required
+            labelAside={mark('downpayment')}
+            error={errorFor('downpayment')}
+          >
+            <MoneyInput
+              value={values.downpayment}
+              onValueChange={(downpayment) => onChange({ downpayment })}
+              onBlur={markTouched('downpayment')}
+              min={0}
+              step={1_000}
+            />
+          </Field>
+
+          <Field
+            label="Housing grant"
+            hint="Optional. Any grant you receive, as part of the downpayment. It is paid through your CPF, so it is refunded with accrued interest if you sell. The tool does not check eligibility."
+            labelAside={mark(
+              'housingGrant',
+              <SourceLink sourceId="housingGrantRefund" subject="refunding a housing grant" variant="chip" />,
+            )}
+            error={errorFor('housingGrant')}
+          >
+            <MoneyInput
+              value={values.housingGrant}
+              onValueChange={(housingGrant) => onChange({ housingGrant })}
+              onBlur={markTouched('housingGrant')}
+              min={0}
+              step={1_000}
+            />
+          </Field>
+
+          <Field
+            label="Share of the downpayment from the Ordinary Account"
+            hint={
+              loanLimits.minimumCashDownpayment > 0
+                ? `The rest is paid in cash. With a bank loan, at least ${pct(loanLimits.minimumCashDownpayment)} of the price must be cash. ${shareInterestHint()}`
+                : `The rest is paid in cash. An HDB loan downpayment may come wholly from the Ordinary Account. ${shareInterestHint()}`
+            }
+            labelAside={mark('ordinaryAccountSharePercent')}
+            error={errorFor('ordinaryAccountSharePercent')}
+          >
+            <Slider
+              min={0}
+              max={100}
+              step={5}
+              value={values.ordinaryAccountSharePercent}
+              onValueChange={(ordinaryAccountSharePercent) => onChange({ ordinaryAccountSharePercent })}
+              valueLabel={`${values.ordinaryAccountSharePercent} percent from the Ordinary Account`}
+              readout={`${values.ordinaryAccountSharePercent}%`}
+              minLabel="All cash"
+              maxLabel="All from OA"
+            />
+          </Field>
+
+          <Field
+            label="Ordinary Account to set aside"
+            hint={retentionHint(rules, values.housingPlan)}
+            labelAside={mark('retainedOrdinaryAccount')}
+            error={errorFor('retainedOrdinaryAccount')}
+          >
+            <MoneyInput
+              value={values.retainedOrdinaryAccount}
+              onValueChange={(retainedOrdinaryAccount) => onChange({ retainedOrdinaryAccount })}
+              onBlur={markTouched('retainedOrdinaryAccount')}
+              min={0}
+              max={values.housingPlan === 'hdb-loan' ? rules.housing.hdbLoanRetentionCap : undefined}
+              step={1_000}
+            />
+          </Field>
+
+          <Field
+            label="Loan tenure"
+            hint={`Up to ${maxTenure} years for ${values.housingPlan === 'bank-loan' ? 'a bank loan' : 'an HDB loan'}. Not needed if the downpayment covers the price.`}
+            labelAside={mark('loanTenureYears')}
+            error={errorFor('loanTenureYears')}
+          >
+            <Select
+              value={values.loanTenureYears === null ? '' : String(values.loanTenureYears)}
+              onChange={(event) =>
+                onChange({ loanTenureYears: event.target.value === '' ? null : Number(event.target.value) })
+              }
+              onBlur={markTouched('loanTenureYears')}
+              placeholder="Choose a tenure"
+              options={Array.from({ length: maxTenure }, (_, index) => {
+                const years = index + 1;
+                return { value: String(years), label: `${years} year${years === 1 ? '' : 's'}` };
+              })}
+            />
+          </Field>
+
+          {values.housingPlan === 'bank-loan' ? (
+            <Field
+              label="Bank loan interest rate"
+              hint="Your own figure, held for the whole tenure. HDB loans take their rate from CPF's published peg instead."
+              required
+              labelAside={mark('bankLoanRatePercent')}
+              error={errorFor('bankLoanRatePercent')}
+            >
+              <PercentInput
+                value={values.bankLoanRatePercent}
+                onValueChange={(bankLoanRatePercent) => onChange({ bankLoanRatePercent })}
+                onBlur={markTouched('bankLoanRatePercent')}
+                min={0}
+                max={INPUT_LIMITS.maximumBankLoanRatePercent}
+                step={0.05}
+              />
+            </Field>
+          ) : null}
+
+          <RetentionNote rules={rules} plan={values.housingPlan} />
+        </Group>
+      ) : null}
+
+      {housing ? (
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <Group legend="Selling and moving" half>
+            <SaleFields
+              values={values}
+              onChange={onChange}
+              rules={rules}
+              mark={mark}
+              errorFor={errorFor}
+              markTouched={markTouched}
+            />
+          </Group>
+          <Group legend="Paying CPF back" half>
+            <RefundFields
+              values={values}
+              onChange={onChange}
+              mark={mark}
+              errorFor={errorFor}
+              markTouched={markTouched}
+            />
+          </Group>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 items-start gap-x-8 md:grid-cols-2">
         <OptionalSection
           title="Annual bonus"
           hasValue={values.bonusMonths !== null}
@@ -187,276 +416,96 @@ export function InputPanel({ values, onChange, errors, rules, changed }: InputPa
             </Field>
           ) : null}
         </OptionalSection>
-      </Group>
 
-      <OptionalSection
-        title="Current CPF balances"
-        description="Leave a field blank for zero."
-        hasValue={
-          values.ordinaryBalance !== null || values.specialBalance !== null || values.medisaveBalance !== null
-        }
-        hasError={Boolean(
-          errorFor('ordinaryBalance') || errorFor('specialBalance') || errorFor('medisaveBalance'),
-        )}
-      >
-        <Field
-          label="Ordinary Account"
-          labelAside={mark('ordinaryBalance')}
-          error={errorFor('ordinaryBalance')}
+        <OptionalSection
+          title="Current CPF balances"
+          description="Leave a field blank for zero."
+          hasValue={
+            values.ordinaryBalance !== null ||
+            values.specialBalance !== null ||
+            values.medisaveBalance !== null
+          }
+          hasError={Boolean(
+            errorFor('ordinaryBalance') || errorFor('specialBalance') || errorFor('medisaveBalance'),
+          )}
         >
-          <MoneyInput
-            value={values.ordinaryBalance}
-            onValueChange={(ordinaryBalance) => onChange({ ordinaryBalance })}
-            onBlur={markTouched('ordinaryBalance')}
-            min={0}
-          />
-        </Field>
-        <Field label="Special Account" labelAside={mark('specialBalance')} error={errorFor('specialBalance')}>
-          <MoneyInput
-            value={values.specialBalance}
-            onValueChange={(specialBalance) => onChange({ specialBalance })}
-            onBlur={markTouched('specialBalance')}
-            min={0}
-          />
-        </Field>
-        <Field
-          label="MediSave Account"
-          labelAside={mark('medisaveBalance')}
-          error={errorFor('medisaveBalance')}
-        >
-          <MoneyInput
-            value={values.medisaveBalance}
-            onValueChange={(medisaveBalance) => onChange({ medisaveBalance })}
-            onBlur={markTouched('medisaveBalance')}
-            min={0}
-          />
-        </Field>
-      </OptionalSection>
-
-      <Group legend="Property">
-        {changed?.has('housingPlan') ? (
-          <span className="-mb-2 self-start">
-            <ChangedMark what="Housing plan" />
-          </span>
-        ) : null}
-        <SegmentedControl<HousingPlanChoice>
-          label="Housing plan"
-          labelHidden={false}
-          block
-          value={values.housingPlan}
-          onValueChange={(housingPlan) => onChange({ housingPlan })}
-          options={[
-            { value: 'none', label: 'None' },
-            { value: 'hdb-loan', label: 'HDB loan' },
-            { value: 'bank-loan', label: 'Bank loan' },
-          ]}
-        />
-
-        {/* Only with a plan: hidden fields are neither shown nor validated. */}
-        {housing ? (
-          <>
-            <Field
-              label="Property price"
-              required
-              labelAside={mark('propertyPrice')}
-              error={errorFor('propertyPrice')}
-            >
-              <MoneyInput
-                value={values.propertyPrice}
-                onValueChange={(propertyPrice) => onChange({ propertyPrice })}
-                onBlur={markTouched('propertyPrice')}
-                min={0}
-                step={1_000}
-              />
-            </Field>
-
-            <Field
-              label="Age at purchase"
-              hint="From your current age up to the end of the projection."
-              required
-              labelAside={mark('purchaseAge')}
-              error={errorFor('purchaseAge')}
-            >
-              <NumericInput
-                value={values.purchaseAge}
-                onValueChange={(purchaseAge) => onChange({ purchaseAge })}
-                onBlur={markTouched('purchaseAge')}
-                groupDigits={false}
-                suffix="years"
-              />
-            </Field>
-
-            <Field
-              label="Downpayment"
-              hint={`The whole downpayment, at least ${pct(1 - loanLimits.maximumLoanToValue)} of the price: ${values.housingPlan === 'bank-loan' ? 'a bank loan' : 'an HDB loan'} covers up to ${pct(loanLimits.maximumLoanToValue)}. The loan is the price less this.`}
-              required
-              labelAside={mark('downpayment')}
-              error={errorFor('downpayment')}
-            >
-              <MoneyInput
-                value={values.downpayment}
-                onValueChange={(downpayment) => onChange({ downpayment })}
-                onBlur={markTouched('downpayment')}
-                min={0}
-                step={1_000}
-              />
-            </Field>
-
-            <Field
-              label="Housing grant"
-              hint="Optional. Any grant you receive, as part of the downpayment. It is paid through your CPF, so it is refunded with accrued interest if you sell. The tool does not check eligibility."
-              labelAside={mark(
-                'housingGrant',
-                <SourceLink
-                  sourceId="housingGrantRefund"
-                  subject="refunding a housing grant"
-                  variant="chip"
-                />,
-              )}
-              error={errorFor('housingGrant')}
-            >
-              <MoneyInput
-                value={values.housingGrant}
-                onValueChange={(housingGrant) => onChange({ housingGrant })}
-                onBlur={markTouched('housingGrant')}
-                min={0}
-                step={1_000}
-              />
-            </Field>
-
-            <Field
-              label="Share of the downpayment from the Ordinary Account"
-              hint={
-                loanLimits.minimumCashDownpayment > 0
-                  ? `The rest is paid in cash. With a bank loan, at least ${pct(loanLimits.minimumCashDownpayment)} of the price must be cash. ${shareInterestHint()}`
-                  : `The rest is paid in cash. An HDB loan downpayment may come wholly from the Ordinary Account. ${shareInterestHint()}`
-              }
-              labelAside={mark('ordinaryAccountSharePercent')}
-              error={errorFor('ordinaryAccountSharePercent')}
-            >
-              <Slider
-                min={0}
-                max={100}
-                step={5}
-                value={values.ordinaryAccountSharePercent}
-                onValueChange={(ordinaryAccountSharePercent) => onChange({ ordinaryAccountSharePercent })}
-                valueLabel={`${values.ordinaryAccountSharePercent} percent from the Ordinary Account`}
-                readout={`${values.ordinaryAccountSharePercent}%`}
-                minLabel="All cash"
-                maxLabel="All from OA"
-              />
-            </Field>
-
-            <Field
-              label="Ordinary Account to set aside"
-              hint={retentionHint(rules, values.housingPlan)}
-              labelAside={mark('retainedOrdinaryAccount')}
-              error={errorFor('retainedOrdinaryAccount')}
-            >
-              <MoneyInput
-                value={values.retainedOrdinaryAccount}
-                onValueChange={(retainedOrdinaryAccount) => onChange({ retainedOrdinaryAccount })}
-                onBlur={markTouched('retainedOrdinaryAccount')}
-                min={0}
-                max={values.housingPlan === 'hdb-loan' ? rules.housing.hdbLoanRetentionCap : undefined}
-                step={1_000}
-              />
-            </Field>
-
-            <RetentionNoteCallout rules={rules} plan={values.housingPlan} />
-
-            <Field
-              label="Loan tenure"
-              hint={`Up to ${maxTenure} years for ${values.housingPlan === 'bank-loan' ? 'a bank loan' : 'an HDB loan'}. Not needed if the downpayment covers the price.`}
-              labelAside={mark('loanTenureYears')}
-              error={errorFor('loanTenureYears')}
-            >
-              <Select
-                value={values.loanTenureYears === null ? '' : String(values.loanTenureYears)}
-                onChange={(event) =>
-                  onChange({ loanTenureYears: event.target.value === '' ? null : Number(event.target.value) })
-                }
-                onBlur={markTouched('loanTenureYears')}
-                placeholder="Choose a tenure"
-                options={Array.from({ length: maxTenure }, (_, index) => {
-                  const years = index + 1;
-                  return { value: String(years), label: `${years} year${years === 1 ? '' : 's'}` };
-                })}
-              />
-            </Field>
-
-            {values.housingPlan === 'bank-loan' ? (
-              <Field
-                label="Bank loan interest rate"
-                hint="Your own figure, held for the whole tenure. HDB loans take their rate from CPF's published peg instead."
-                required
-                labelAside={mark('bankLoanRatePercent')}
-                error={errorFor('bankLoanRatePercent')}
-              >
-                <PercentInput
-                  value={values.bankLoanRatePercent}
-                  onValueChange={(bankLoanRatePercent) => onChange({ bankLoanRatePercent })}
-                  onBlur={markTouched('bankLoanRatePercent')}
-                  min={0}
-                  max={INPUT_LIMITS.maximumBankLoanRatePercent}
-                  step={0.05}
-                />
-              </Field>
-            ) : null}
-          </>
-        ) : null}
-      </Group>
-
-      {housing ? (
-        <Group legend="Selling and moving">
-          <SaleFields
-            values={values}
-            onChange={onChange}
-            rules={rules}
-            mark={mark}
-            errorFor={errorFor}
-            markTouched={markTouched}
-          />
-        </Group>
-      ) : null}
-
-      {housing ? (
-        <Group legend="Paying CPF back">
-          <RefundFields
-            values={values}
-            onChange={onChange}
-            mark={mark}
-            errorFor={errorFor}
-            markTouched={markTouched}
-          />
-        </Group>
-      ) : null}
+          <Field
+            label="Ordinary Account"
+            labelAside={mark('ordinaryBalance')}
+            error={errorFor('ordinaryBalance')}
+          >
+            <MoneyInput
+              value={values.ordinaryBalance}
+              onValueChange={(ordinaryBalance) => onChange({ ordinaryBalance })}
+              onBlur={markTouched('ordinaryBalance')}
+              min={0}
+            />
+          </Field>
+          <Field
+            label="Special Account"
+            labelAside={mark('specialBalance')}
+            error={errorFor('specialBalance')}
+          >
+            <MoneyInput
+              value={values.specialBalance}
+              onValueChange={(specialBalance) => onChange({ specialBalance })}
+              onBlur={markTouched('specialBalance')}
+              min={0}
+            />
+          </Field>
+          <Field
+            label="MediSave Account"
+            labelAside={mark('medisaveBalance')}
+            error={errorFor('medisaveBalance')}
+          >
+            <MoneyInput
+              value={values.medisaveBalance}
+              onValueChange={(medisaveBalance) => onChange({ medisaveBalance })}
+              onBlur={markTouched('medisaveBalance')}
+              min={0}
+            />
+          </Field>
+        </OptionalSection>
+      </div>
     </form>
   );
+}
+
+/** The salary slider's reach, past the wage ceiling. The field beside it takes any salary. */
+const SALARY_SLIDER = { min: 1_000, max: 12_000, step: 100 } as const;
+
+/** A slider sharing a field with its number input. Its own id, so the label stays with the input. */
+function QuickSlider(props: SliderProps) {
+  return <Slider id={useId()} className="py-1" {...props} />;
 }
 
 /**
  * A titled group of related fields. A real fieldset, so the legend is
  * announced with each control. Browsers lay a legend out outside the
- * fieldset's own flow; floating it puts it back in, so the description and
- * fields stack beneath it instead of under it.
+ * fieldset's own flow; floating it puts it back in, so the fields sit beneath
+ * it instead of under it.
  */
 function Group({
   legend,
-  description,
+  half = false,
   children,
 }: {
   legend: string;
-  description?: string;
+  /** Shares its row with another group, so its fields take two columns, not four. */
+  half?: boolean;
   children: ReactNode;
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="float-left w-full text-[0.9375rem] font-semibold leading-tight text-ink">
+      <legend className="float-left w-full text-[1.125rem] font-medium leading-tight text-ink">
         {legend}
       </legend>
-      <div className="clear-left flex flex-col gap-4 pt-1">
-        {description ? <p className="text-[0.875rem] text-ink-muted">{description}</p> : null}
+      <div
+        className={cn(
+          'clear-left grid grid-cols-1 gap-x-8 gap-y-6 pt-4 sm:grid-cols-2',
+          !half && 'lg:grid-cols-4',
+        )}
+      >
         {children}
       </div>
     </fieldset>
@@ -498,11 +547,11 @@ function OptionalSection({
   );
 }
 
-/** The note beside the retention option: why the HDB cap and the extra-interest sub-cap match. */
-function RetentionNoteCallout({ rules, plan }: { rules: RuleSet; plan: FormValues['housingPlan'] }) {
+/** The note on the retention option: why the HDB cap and the extra-interest sub-cap match. */
+function RetentionNote({ rules, plan }: { rules: RuleSet; plan: FormValues['housingPlan'] }) {
   const note = retentionNote(rules, plan);
   return (
-    <Callout tone="note" title={note.title}>
+    <Disclosure title={note.title} className="col-span-full" contentClassName="max-w-3xl">
       {note.paragraphs.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
@@ -518,7 +567,7 @@ function RetentionNoteCallout({ rules, plan }: { rules: RuleSet; plan: FormValue
           variant="chip"
         />
       </p>
-    </Callout>
+    </Disclosure>
   );
 }
 

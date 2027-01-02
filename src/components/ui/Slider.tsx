@@ -70,7 +70,8 @@ export function Slider({
         </div>
 
         {ticks?.length ? (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-5">
+          // Inset by half a thumb: the thumb's centre never reaches the track's ends.
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-2.5 h-5">
             {ticks.map((tick) => (
               <span
                 key={tick.value}

@@ -86,21 +86,22 @@ export function SaleFields({ values, onChange, rules, mark, errorFor, markTouche
             />
           </Field>
 
-          {mark('nextHousingPlan') ? (
-            <span className="-mb-2 self-start">{mark('nextHousingPlan')}</span>
-          ) : null}
-          <SegmentedControl<HousingPlanChoice>
-            label="Next home, bought the same month"
-            labelHidden={false}
-            block
-            value={next}
-            onValueChange={(nextHousingPlan) => onChange({ nextHousingPlan })}
-            options={[
-              { value: 'none', label: 'None' },
-              { value: 'hdb-loan', label: 'HDB loan' },
-              { value: 'bank-loan', label: 'Bank loan' },
-            ]}
-          />
+          <div className="flex flex-col items-start gap-2">
+            <SegmentedControl<HousingPlanChoice>
+              label="Next home, bought the same month"
+              labelHidden={false}
+              block
+              className="w-full"
+              value={next}
+              onValueChange={(nextHousingPlan) => onChange({ nextHousingPlan })}
+              options={[
+                { value: 'none', label: 'None' },
+                { value: 'hdb-loan', label: 'HDB loan' },
+                { value: 'bank-loan', label: 'Bank loan' },
+              ]}
+            />
+            {mark('nextHousingPlan')}
+          </div>
 
           {next !== 'none' ? (
             <>
