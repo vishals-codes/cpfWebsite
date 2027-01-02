@@ -36,6 +36,9 @@ describe('rule set pinning', () => {
     expect(pinnedInUrl()).toBe('sg-cpf-2026-01');
     expect(screen.getByText('Pinned to the CPF rules as at 1 January 2026')).toBeTruthy();
 
+    // The link opens the tab the card is in, then the browser scrolls to it.
+    await user.click(screen.getByRole('link', { name: 'See what differs, with sources' }));
+    expect(screen.getByRole('tab', { name: 'Assumptions' })).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('button', { name: 'Use the rules as at 1 January 2027' }));
     expect(pinnedInUrl()).toBe('sg-cpf-2027-01');
     expect(screen.queryByText('Pinned to the CPF rules as at 1 January 2026')).toBeNull();
@@ -49,6 +52,7 @@ describe('rule set pinning', () => {
     window.history.replaceState(null, '', '/?v=1&r=sg-cpf-2027-01&m=2026-11&a=41&s=7654');
     const user = userEvent.setup();
     renderApp();
+    await user.click(screen.getByRole('tab', { name: 'Assumptions' }));
     await user.selectOptions(
       screen.getByRole('combobox', { name: /Pinned to the CPF rules as at/ }),
       'sg-cpf-2026-01',

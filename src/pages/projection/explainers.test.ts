@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { projectDraft } from '@/engine/project';
 import type { ProjectionResult } from '@/engine/types';
 import { ADVICE } from '@/test/framingRules';
-import { crossed, explainers, type Explainer } from './explainers';
+import { crossed, eventNear, explainers, type Explainer } from './explainers';
 import { DEFAULT_FORM, toDraft, type FormValues } from './form';
 
 function run(form: Partial<FormValues> = {}): ProjectionResult {
@@ -87,5 +87,20 @@ describe('crossed', () => {
   it('finds none when the move passes nothing', () => {
     expect(crossed(list, 40 * 12, 50 * 12)).toBeUndefined();
     expect(crossed(list, 40 * 12, 40 * 12)).toBeUndefined();
+  });
+});
+
+describe('eventNear', () => {
+  const at = (ageInMonths: number) => ({ ageInMonths }) as Explainer;
+  const list = [at(587), at(55 * 12), at(55 * 12 + 4)];
+
+  it('names an event from the whole year beside it, and the nearest of two', () => {
+    expect(eventNear(list, 49 * 12)).toBe(list[0]);
+    expect(eventNear(list, 55 * 12 + 1)).toBe(list[1]);
+    expect(eventNear(list, 55 * 12 + 3)).toBe(list[2]);
+  });
+
+  it('names none half a year away', () => {
+    expect(eventNear(list, 587 - 6)).toBeUndefined();
   });
 });

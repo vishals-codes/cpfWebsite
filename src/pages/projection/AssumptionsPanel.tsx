@@ -80,7 +80,7 @@ export function AssumptionsPanel({
                 className="flex flex-col gap-4"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line pb-1">
-                  <h4 className="text-[0.9375rem] font-semibold text-ink">CPF rules as at {rules.label}</h4>
+                  <h4 className="text-[0.9375rem] text-ink">CPF rules as at {rules.label}</h4>
                   <span className="text-[0.75rem] text-ink-subtle">{effectiveRange(rules)}</span>
                 </div>
                 {previous ? (
@@ -138,7 +138,7 @@ export function Group({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading className="text-[0.875rem] font-semibold text-ink">{group.title}</Heading>
+        <Heading className="text-[0.875rem] font-medium text-ink">{group.title}</Heading>
         {group.sourceId ? (
           <SourceLink sourceId={group.sourceId} subject={subject(group.title)} variant="chip" />
         ) : null}

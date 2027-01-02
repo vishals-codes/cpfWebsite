@@ -3,21 +3,15 @@ import { formatMoney } from '@/lib/format';
 import { SERIES, type SeriesKey } from '@/theme/series';
 
 /**
- * Tooltip bodies for Recharts line and area charts.
+ * Tooltip bodies for `LinePlot`.
  *
- * Pass as `content={({ active, payload, label }) => <ChartTooltip active={active}
- * payload={payload} label={label} />}`. Do not spread Recharts' props: its own
- * `labelFormatter` has a different signature and collides with ours. Rows keep the
- * series order of the chart, skip series that have no value at this point (the
- * Special Account after 55, the Retirement Account before it), and render the
- * figure in ink, never in the series colour.
+ * Rows keep the series order of the chart, skip series that have no value at
+ * this point (the Special Account after 55, the Retirement Account before it),
+ * and render the figure in ink, never in the series colour.
  *
  * `TooltipFrame` and `TooltipRow` are the shared chrome, so every tooltip in
  * the product looks the same; `ChartTooltip` and `ComparisonTooltip` are the
  * two bodies built from them.
- *
- * The prop types are deliberately loose so this does not couple to a specific
- * Recharts generic signature.
  */
 
 export interface PayloadEntry {

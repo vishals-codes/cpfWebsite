@@ -61,7 +61,7 @@ export function Callout({ tone = 'note', title, className, children }: CalloutPr
     >
       <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-[3px]', style.rule)} />
       {title ? (
-        <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
+        <p className="mb-1 flex items-center gap-2 font-medium text-ink">
           {style.glyph ? <span aria-hidden="true">{style.glyph}</span> : null}
           {title}
         </p>

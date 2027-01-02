@@ -30,7 +30,8 @@ Before the fixes below, Best Practices was 96 and SEO 91.
 Not acted on: Lighthouse estimates 109 KiB of unused JavaScript, mostly the
 charting library (Recharts) and Framer Motion, which ship whole modules. It
 costs no score at present; lazy-loading the chart is the option if the budget
-tightens.
+tightens. (January 2027: Recharts has since been replaced by visx. The figures
+in this document are from before that.)
 
 ## Interaction to next paint
 

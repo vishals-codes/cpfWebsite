@@ -10,4 +10,7 @@ export {
 export { LineStyleKey, type LineStyleKeyItem } from './LineStyleKey';
 export { ChartTextures } from './ChartTextures';
 export { Legend, type LegendItem, type LegendProps } from './Legend';
+export { Plot, type PlotProps, type PlotScales } from './Plot';
+export { LinePlot, type LinePlotProps, type PlotLine } from './LinePlot';
+export { mixRows, useFlowingRows, useGlide } from './plotMotion';
 export * from './chartTheme';

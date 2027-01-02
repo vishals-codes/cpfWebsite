@@ -20,11 +20,13 @@
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",
+    "@visx/responsive": "^4.0.0",
+    "@visx/scale": "^4.0.0",
+    "@visx/shape": "^4.0.0",
     "framer-motion": "^12.23.12",
     "html-to-image": "^1.11.13",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "recharts": "^3.2.1",
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {

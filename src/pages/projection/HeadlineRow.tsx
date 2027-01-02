@@ -6,13 +6,12 @@ import { SERIES } from '@/theme/series';
 import { BASIS_NOTE, headlineFigures, retirementSumContext } from './headlineFigures';
 
 /**
- * The headline row: the projected total, the Retirement Account at 55 against
- * the cohort's Full Retirement Sum, and accrued interest owed if the property
- * were sold.
+ * The key figures under the chart: the Retirement Account at 55 against the
+ * cohort's Full Retirement Sum, and accrued interest owed if the property were
+ * sold. The total itself leads the page, above the chart (see `Stage`).
  *
- * The lead is the total at the projection's end, which is what the page title
- * promises. The Retirement Account is shown as part of the age-55 total, and a
- * zero accrued interest is a sentence rather than a tile. Wording is neutral by
+ * The Retirement Account is shown as part of the age-55 total, and a zero
+ * accrued interest is a sentence rather than a tile. Wording is neutral by
  * rule: the gap to the retirement sum is stated as
  * "above" or "below" with the amount, never as good, bad, short or on track:
  * the tool describes a projection and suggests no course of action.
@@ -25,25 +24,13 @@ export const HeadlineRow = memo(function HeadlineRow({ result }: { result: Proje
   const basis = at55 ? BASIS_NOTE[at55.basis] : null;
 
   return (
-    <section aria-labelledby="headline-heading" className="flex min-w-0 flex-col gap-3">
-      <h2 id="headline-heading" className="sr-only-abs">
-        Headline figures
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* The lead: the figure the page title promises. */}
-        <StatTile
-          size="lg"
-          label={`Projected balances at ${figures.endAge}`}
-          value={<Money value={figures.total} />}
-          context="All accounts, including the Retirement Account"
-          className="sm:col-span-2"
-        />
+    <section aria-label="Key figures" className="flex min-w-0 flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {at55 ? (
           <StatTile
             label="Retirement Account at 55"
             value={<Money value={at55.retirementAccount} />}
             accent={SERIES.ra.color}
-            className={figures.usedCpfForHousing ? undefined : 'sm:col-span-2'}
             context={
               <>
                 Part of the {formatMoney(at55.total)} held across all accounts at 55.{' '}
@@ -82,14 +69,13 @@ export const HeadlineRow = memo(function HeadlineRow({ result }: { result: Proje
               />
             }
           />
-        ) : null}
+        ) : (
+          // A zero is not a figure worth a tile: say it once, quietly.
+          <p className="self-center px-1 text-[0.875rem] text-ink-muted">
+            No CPF used for housing in this projection, so no accrued interest is owed on a sale.
+          </p>
+        )}
       </div>
-      {/* A zero is not a figure worth a tile: say it once, quietly. */}
-      {figures.usedCpfForHousing ? null : (
-        <p className="text-[0.875rem] text-ink-muted">
-          No CPF used for housing in this projection, so no accrued interest is owed on a sale.
-        </p>
-      )}
     </section>
   );
 });

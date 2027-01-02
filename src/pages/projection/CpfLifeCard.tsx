@@ -47,7 +47,7 @@ export const CpfLifeCard = memo(function CpfLifeCard({ result }: { result: Proje
               className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-0.5 border-b border-line py-2 last:border-0"
             >
               <dt className="text-[0.875rem] font-medium text-ink">{plan.name}</dt>
-              <dd className="text-right text-[0.9375rem] font-semibold text-ink tabular-nums" data-numeric>
+              <dd className="text-right text-[0.9375rem] font-medium text-ink tabular-nums" data-numeric>
                 about <Money value={plan.payout} /> a month
               </dd>
               <dd className="col-span-2 text-[0.75rem] text-ink-muted">{plan.detail}</dd>

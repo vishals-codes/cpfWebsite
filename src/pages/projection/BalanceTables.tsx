@@ -51,7 +51,7 @@ const totalOrAccount = (row: YearRow | undefined, id: string) =>
 
 /**
  * One scenario by year. Milestones get their own column, as text, so the table
- * says everything the numbered marks on the chart do.
+ * says everything the event dots on the chart do.
  */
 export function BalanceTable({
   rows,

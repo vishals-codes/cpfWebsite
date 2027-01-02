@@ -1,16 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { useReducedMotion } from 'framer-motion';
-import {
   Badge,
   Button,
   Callout,
@@ -43,23 +32,10 @@ import {
   Th,
   Tr,
 } from '@/components/ui';
-import {
-  ChartFrame,
-  ChartTooltip,
-  Legend,
-  LINE_WIDTH,
-  Y_AXIS_WIDTH,
-  activeDotProps,
-  axisLine,
-  axisTick,
-  chartMargin,
-  cursorProps,
-  gridProps,
-  referenceLineProps,
-} from '@/components/chart';
+import { ChartFrame, ChartTooltip, Legend, LinePlot } from '@/components/chart';
 import { Container } from '@/components/layout/AppShell';
 import { RulesStamp } from '@/components/layout/RulesStamp';
-import { formatMoney, formatMoneyCompact, formatPercent } from '@/lib/format';
+import { formatMoney, formatPercent } from '@/lib/format';
 import { CURRENT_RULE_SET, bandForAge, escalationAssumptions, sourceFor } from '@/rules';
 import { ALL_SERIES, BALANCE_SERIES, SERIES, type SeriesKey } from '@/theme/series';
 
@@ -75,13 +51,13 @@ import { ALL_SERIES, BALANCE_SERIES, SERIES, type SeriesKey } from '@/theme/seri
 
 type HousingPlan = 'none' | 'hdb' | 'bank';
 
-interface SampleRow {
+type SampleRow = {
   age: number;
   oa: number | null;
   sa: number | null;
   ma: number | null;
   ra: number | null;
-}
+};
 
 /** Placeholder curves. Shape only — not CPF rules, not a projection. */
 function placeholderSeries(): SampleRow[] {
@@ -98,7 +74,6 @@ function placeholderSeries(): SampleRow[] {
 }
 
 export function DesignSystemPage() {
-  const reduceMotion = useReducedMotion();
   const data = useMemo(() => placeholderSeries(), []);
 
   const [hidden, setHidden] = useState<ReadonlySet<SeriesKey>>(new Set());
@@ -283,59 +258,17 @@ export function DesignSystemPage() {
             </Table>
           )}
         >
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={chartMargin}>
-              <CartesianGrid {...gridProps} />
-              <XAxis
-                dataKey="age"
-                type="number"
-                domain={[25, 65]}
-                ticks={[25, 30, 35, 40, 45, 50, 55, 60, 65]}
-                tick={axisTick}
-                axisLine={axisLine}
-                tickLine={false}
-              />
-              <YAxis
-                width={Y_AXIS_WIDTH}
-                tickFormatter={formatMoneyCompact}
-                tick={axisTick}
-                axisLine={false}
-                tickLine={false}
-              />
-              <ReferenceLine
-                x={55}
-                {...referenceLineProps}
-                label={{
-                  value: 'Age 55',
-                  position: 'insideTopRight',
-                  fill: 'var(--ink-muted)',
-                  fontSize: 12,
-                }}
-              />
-              <RechartsTooltip
-                cursor={cursorProps}
-                content={({ active, payload, label }) => (
-                  <ChartTooltip active={active} payload={payload} label={label} />
-                )}
-              />
-              {BALANCE_SERIES.map((key) => (
-                <Line
-                  key={key}
-                  dataKey={key}
-                  name={SERIES[key].label}
-                  hide={hidden.has(key)}
-                  type="monotone"
-                  stroke={SERIES[key].color}
-                  strokeWidth={LINE_WIDTH}
-                  dot={false}
-                  activeDot={activeDotProps}
-                  connectNulls={false}
-                  isAnimationActive={!reduceMotion}
-                  animationDuration={400}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
+          <LinePlot
+            rows={data}
+            lines={BALANCE_SERIES.filter((key) => !hidden.has(key)).map((key) => ({
+              key,
+              color: SERIES[key].color,
+            }))}
+            xDomain={[25, 65]}
+            xTicks={[25, 30, 35, 40, 45, 50, 55, 60, 65]}
+            mark={{ age: 55, label: 'Age 55' }}
+            tooltip={(age, payload) => <ChartTooltip active payload={payload} label={age} />}
+          />
         </ChartFrame>
       </PreviewSection>
 

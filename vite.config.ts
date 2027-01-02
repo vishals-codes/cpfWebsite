@@ -20,10 +20,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Recharts is the heaviest dependency by far; keep it in its own chunk so
-        // the input column can paint before the chart bundle arrives.
+        // In their own chunks, so an app change does not make returning
+        // visitors download the libraries again.
         manualChunks: {
-          charts: ['recharts'],
+          charts: ['@visx/responsive', '@visx/scale', '@visx/shape'],
           motion: ['framer-motion'],
         },
       },

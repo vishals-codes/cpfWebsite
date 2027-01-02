@@ -1,15 +1,25 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Button, Callout, Card, CardBody, CardHeader, CopyLinkButton } from '@/components/ui';
+import { flushSync } from 'react-dom';
+import {
+  Button,
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  CopyLinkButton,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
 import { Container } from '@/components/layout/AppShell';
 import { projectDraft } from '@/engine/project';
 import type { MonthStamp, ProjectionResult } from '@/engine/types';
 import { INPUT_LIMITS, type FieldError } from '@/engine/validate';
-import { cn } from '@/lib/cn';
 import { formatMonth } from '@/lib/format';
 import { CURRENT_RULE_SET, ruleSetById, type RuleSet } from '@/rules';
 import { AssumptionsPanel } from './projection/AssumptionsPanel';
-import { BalanceChart } from './projection/BalanceChart';
-import { ComparisonView } from './projection/ComparisonView';
+import { ComparisonStatement, ComparisonView, type ComparisonViewProps } from './projection/ComparisonView';
 import { HeadlineRow } from './projection/HeadlineRow';
 import { InputPanel } from './projection/InputPanel';
 import { INPUTS_ID, JumpToInputs } from './projection/JumpToInputs';
@@ -17,8 +27,8 @@ import { CpfLifeCard } from './projection/CpfLifeCard';
 import { ExportPanel } from './projection/ExportPanel';
 import { RULES_VERSION_ID, RulesVersionCard } from './projection/RulesVersionCard';
 import { SaleSummary } from './projection/SaleSummary';
-import { Timeline } from './projection/Timeline';
-import { usePinWhenFits } from './projection/usePinWhenFits';
+import { Stage } from './projection/Stage';
+import { MonthCard } from './projection/Timeline';
 import {
   DEFAULT_FORM,
   errorsByField,
@@ -40,26 +50,20 @@ import {
 /**
  * The projection page: the product's landing view.
  *
- * Layout, and why. Three regions, in this DOM order, which is also the order
- * at 360px and the order a screen reader and the keyboard follow:
+ * Layout, and why. One column at every width, so there is one scroll and one
+ * reading order, in three parts:
  *
- *   1. Headline: the answer, first. The spec's thirty-second criterion is met
- *      by a projection already on screen above the fold, not by a form.
- *   2. Inputs: what produced the answer, directly beneath it, so the figures
- *      and the assumptions behind them are never more than a scroll apart.
- *   3. Results: the chart, timeline and assumptions panel, which need width
- *      and reward it.
+ *   1. Stage: the answer, first. The total, the accounts, the chart and the
+ *      age slider that moves them all. The spec's thirty-second criterion is
+ *      met by a projection already on screen, not by a form.
+ *   2. Inputs: a strip of sliders directly beneath the chart, so dragging one
+ *      is seen in the curve above it. Home fields open only with a loan.
+ *   3. Detail: everything else, one topic at a time, in tabs. Unselected tabs
+ *      stay mounted so links into them work and their state is kept.
  *
- * From the `lg` breakpoint the inputs move to a left column beside the
- * results. It stays pinned there only while the whole panel fits the window,
- * and otherwise scrolls with the page: never a scroll inside the page's scroll.
- * Grid areas move them; the DOM order does not change, so the reading
- * and focus order stay the same at every width.
- *
- * The page owns the form values. The input panel edits them, and the
- * projection recomputes on every change. The headline, chart, timeline and
- * assumptions panel are each a slot their own ticket fills; the headline
- * tiles here are a first cut.
+ * The page owns the form values and the chosen age. The input panel edits the
+ * values, and the projection recomputes on every change; the age only looks up
+ * months already computed.
  */
 
 export interface ProjectionPageProps {
@@ -165,65 +169,81 @@ export function ProjectionPage({
     [comparison],
   );
 
-  const onChange = (patch: Partial<FormValues>) => setScenarios((previous) => updateActive(previous, patch));
+  const onChange = useCallback(
+    (patch: Partial<FormValues>) => setScenarios((previous) => updateActive(previous, patch)),
+    [],
+  );
+
+  // The age on show: the one under the pointer while it is over the chart,
+  // else the one chosen, else the end of the projection, which is what the
+  // title promises. Inputs can move the ends, so it is kept inside them.
+  const [chosenAge, setChosenAge] = useState<number | null>(null);
+  const [hoveredAge, setHoveredAge] = useState<number | null>(null);
+  const lastAge = (shown?.input.endAge ?? INPUT_LIMITS.projectionEndAge) * 12;
+  const firstAge = (shown?.input.startAge ?? 0) * 12;
+  const ageInMonths = Math.min(lastAge, Math.max(firstAge, hoveredAge ?? chosenAge ?? lastAge));
+
+  const [tab, setTab] = useState<DetailTab>('figures');
+  const scenarioLabel = deferred.b ? `Scenario ${deferred.active.toUpperCase()}` : undefined;
 
   return (
-    <Container className="flex flex-col gap-4 py-4 sm:gap-8 sm:py-10">
-      <header className="flex max-w-3xl flex-col gap-2">
-        <h1 className="text-[1.625rem] leading-tight text-ink sm:text-[2rem]">
-          Your CPF balances, projected to {shown ? shown.input.endAge : INPUT_LIMITS.projectionEndAge}
-        </h1>
-        <p className="text-[0.875rem] text-ink-muted sm:text-[0.9375rem]">
-          An illustrative calculation from published CPF Board parameters and your inputs. It is a projection,
-          not advice.
-        </p>
+    <Container className="flex flex-col gap-4 py-4 sm:gap-6 sm:py-8">
+      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-8">
+        <div className="flex max-w-3xl flex-col gap-1">
+          <h1 className="text-[1.625rem] leading-tight text-ink sm:text-[2rem]">
+            Your CPF balances, projected to {shown ? shown.input.endAge : INPUT_LIMITS.projectionEndAge}
+          </h1>
+          <p className="text-[0.875rem] text-ink-muted sm:text-[0.9375rem]">
+            An illustrative calculation from published CPF Board parameters and your inputs. It is a
+            projection, not advice.
+          </p>
+        </div>
         {/* One row, so the headline figure starts higher on a phone. */}
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-1 sm:mt-1">
+        <div className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-1">
           <CopyLinkButton label="Copy link to this projection" />
-          {/* Above the headline tiles: below them, the inputs are already next on screen. */}
           <JumpToInputs />
         </div>
       </header>
 
-      <div
-        className={cn(
-          'grid grid-cols-1 gap-6',
-          // The first row fits the headline; the results take the rest, so a
-          // tall inputs column spanning both rows cannot stretch the first.
-          'lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-8',
-          "lg:[grid-template-areas:'inputs_headline'_'inputs_results']",
-        )}
-      >
-        <div className="flex min-w-0 flex-col gap-4 lg:[grid-area:headline]">
-          <LinkNotice notices={linkNotices} />
-          {ruleSet === CURRENT_RULE_SET ? null : <PinnedRulesNotice pinned={ruleSet} />}
-          {outcome.ok ? null : <StaleNotice errors={outcome.errors} hasEarlierResult={shown !== null} />}
-          {comparison ? (
-            <ComparisonView {...comparison} active={deferred.active} />
-          ) : shown ? (
-            <HeadlineRow result={shown} />
-          ) : null}
-        </div>
-        <InputsRegion
-          form={form}
-          onChange={onChange}
-          errors={errors}
-          startMonth={startMonth}
-          ruleSet={ruleSet}
-          scenarios={scenarios}
-          onScenariosChange={setScenarios}
-          changed={changed}
+      <LinkNotice notices={linkNotices} />
+      {ruleSet === CURRENT_RULE_SET ? null : (
+        <PinnedRulesNotice pinned={ruleSet} onShowRules={() => flushSync(() => setTab('assumptions'))} />
+      )}
+      {outcome.ok ? null : <StaleNotice errors={outcome.errors} hasEarlierResult={shown !== null} />}
+      {comparison ? <ComparisonStatement {...comparison} /> : null}
+      {shown ? (
+        <Stage
+          result={shown}
+          ageInMonths={ageInMonths}
+          onAgeChange={setChosenAge}
+          onHoverAge={setHoveredAge}
+          compare={compare}
+          scenarioLabel={scenarioLabel}
         />
-        {shown ? (
-          <ResultsRegion
-            result={shown}
-            ruleSet={ruleSet}
-            onPin={pin}
-            compare={compare}
-            scenarioLabel={deferred.b ? `Scenario ${deferred.active.toUpperCase()}` : undefined}
-          />
-        ) : null}
-      </div>
+      ) : null}
+      <InputsRegion
+        form={form}
+        onChange={onChange}
+        errors={errors}
+        startMonth={startMonth}
+        ruleSet={ruleSet}
+        scenarios={scenarios}
+        onScenariosChange={setScenarios}
+        changed={changed}
+      />
+      {shown ? (
+        <DetailRegion
+          result={shown}
+          ageInMonths={ageInMonths}
+          tab={tab}
+          onTabChange={setTab}
+          ruleSet={ruleSet}
+          onPin={pin}
+          comparison={comparison}
+          active={deferred.active}
+          scenarioLabel={scenarioLabel}
+        />
+      ) : null}
     </Container>
   );
 }
@@ -253,14 +273,18 @@ function LinkNotice({ notices }: { notices: readonly string[] }) {
 /**
  * Shown while the projection is pinned to a rule set older than the latest,
  * usually because the link was made before newer rules were added. Points to
- * the rules version card, which lists what differs.
+ * the rules version card, which lists what differs. The card is in a tab, so
+ * `onShowRules` must have opened it by the time the browser follows the link.
  */
-function PinnedRulesNotice({ pinned }: { pinned: RuleSet }) {
+function PinnedRulesNotice({ pinned, onShowRules }: { pinned: RuleSet; onShowRules: () => void }) {
   return (
     <Callout tone="info" title={`Pinned to the CPF rules as at ${pinned.label}`}>
       <p>
         Newer rules, as at {CURRENT_RULE_SET.label}, are available.{' '}
-        <a href={`#${RULES_VERSION_ID}`}>See what differs, with sources</a>.
+        <a href={`#${RULES_VERSION_ID}`} onClick={onShowRules}>
+          See what differs, with sources
+        </a>
+        .
       </p>
     </Callout>
   );
@@ -301,7 +325,8 @@ function StaleNotice({
   );
 }
 
-function InputsRegion({
+/** Memoised: moving the age re-renders the page, and must not re-render the form. */
+const InputsRegion = memo(function InputsRegion({
   form,
   onChange,
   errors,
@@ -320,73 +345,91 @@ function InputsRegion({
   onScenariosChange: (next: Scenarios) => void;
   changed: ReadonlySet<FormField> | undefined;
 }) {
-  const { ref, pinned } = usePinWhenFits<HTMLElement>();
   return (
-    <aside
-      ref={ref}
+    <section
       id={INPUTS_ID}
       // Focusable only by script, for the jump link above it on narrow screens.
       tabIndex={-1}
       aria-labelledby="inputs-heading"
-      className={cn(
-        'min-w-0 scroll-mt-24 lg:self-start lg:[grid-area:inputs]',
-        pinned && 'lg:sticky lg:top-20',
-      )}
+      className="min-w-0 scroll-mt-24"
     >
       <Card>
-        <CardHeader
-          as="h2"
-          title={<span id="inputs-heading">Your inputs</span>}
-          description={`Every figure follows from these. The projection starts in ${formatMonth(startMonth)}.`}
-        />
-        <CardBody className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <CardHeader
+            as="h2"
+            title={<span id="inputs-heading">Your inputs</span>}
+            description={`Every figure follows from these. The projection starts in ${formatMonth(startMonth)}.`}
+          />
           <ScenarioBar scenarios={scenarios} onChange={onScenariosChange} changedCount={changed?.size ?? 0} />
+        </div>
+        <CardBody className="mt-6">
           <InputPanel values={form} onChange={onChange} errors={errors} rules={ruleSet} changed={changed} />
         </CardBody>
       </Card>
-    </aside>
+    </section>
   );
-}
+});
 
-const ResultsRegion = memo(function ResultsRegion({
+type DetailTab = 'figures' | 'month' | 'payouts' | 'assumptions' | 'export';
+
+const DetailRegion = memo(function DetailRegion({
   result,
-  scenarioLabel,
+  ageInMonths,
+  tab,
+  onTabChange,
   ruleSet,
   onPin,
-  compare,
+  comparison,
+  active,
+  scenarioLabel,
 }: {
   result: ProjectionResult;
+  ageInMonths: number;
+  tab: DetailTab;
+  onTabChange: (tab: DetailTab) => void;
   ruleSet: RuleSet;
   onPin: (id: string) => void;
+  comparison: Omit<ComparisonViewProps, 'active'> | null;
+  active: ComparisonViewProps['active'];
   scenarioLabel?: string | undefined;
-  compare?: { resultA: ProjectionResult; resultB: ProjectionResult } | undefined;
 }) {
-  const { startAge, endAge } = result.input;
-  const fallback = (startAge <= 55 && 55 <= endAge ? 55 : endAge) * 12;
-  const [scrubbed, setScrubbed] = useState(fallback);
-  // Inputs can move the ends; keep the scrubbed age inside them.
-  const ageInMonths = Math.min(endAge * 12, Math.max(startAge * 12, scrubbed));
+  const hasPayouts = Boolean(result.summary.cpfLife);
+  // A change of age can take the payouts away while their tab is open.
+  const shownTab = tab === 'payouts' && !hasPayouts ? 'figures' : tab;
 
   return (
-    <section aria-labelledby="results-heading" className="flex min-w-0 flex-col gap-6 lg:[grid-area:results]">
-      <h2
-        id="results-heading"
-        className={scenarioLabel ? 'text-[0.9375rem] font-semibold text-ink' : 'sr-only-abs'}
-      >
+    <section aria-labelledby="results-heading" className="mt-2 flex min-w-0 flex-col gap-3">
+      <h2 id="results-heading" className={scenarioLabel ? 'text-[1.125rem] text-ink' : 'sr-only-abs'}>
         {scenarioLabel ? `Detail for ${scenarioLabel}, the scenario being edited` : 'Projection detail'}
       </h2>
-      <BalanceChart
-        result={result}
-        compare={compare}
-        cursorAgeInMonths={ageInMonths}
-        onHoverAge={(age) => setScrubbed(age * 12)}
-      />
-      <SaleSummary result={result} />
-      <CpfLifeCard result={result} />
-      <Timeline result={result} ageInMonths={ageInMonths} onAgeChange={setScrubbed} />
-      <AssumptionsPanel result={result} />
-      <RulesVersionCard pinned={ruleSet} onPin={onPin} />
-      <ExportPanel result={result} ruleSet={ruleSet} scenarioLabel={scenarioLabel} />
+      <Tabs value={shownTab} onValueChange={(next) => onTabChange(next as DetailTab)}>
+        <TabList label="Projection detail" className="flex-wrap">
+          <Tab value="figures">Key figures</Tab>
+          <Tab value="month">At age {Math.floor(ageInMonths / 12)}</Tab>
+          {hasPayouts ? <Tab value="payouts">CPF LIFE</Tab> : null}
+          <Tab value="assumptions">Assumptions</Tab>
+          <Tab value="export">Export</Tab>
+        </TabList>
+        <TabPanel value="figures" keepMounted className="flex flex-col gap-4">
+          {comparison ? <ComparisonView {...comparison} active={active} /> : <HeadlineRow result={result} />}
+          <SaleSummary result={result} />
+        </TabPanel>
+        <TabPanel value="month" keepMounted>
+          <MonthCard result={result} ageInMonths={ageInMonths} />
+        </TabPanel>
+        {hasPayouts ? (
+          <TabPanel value="payouts" keepMounted>
+            <CpfLifeCard result={result} />
+          </TabPanel>
+        ) : null}
+        <TabPanel value="assumptions" keepMounted className="flex flex-col gap-4">
+          <AssumptionsPanel result={result} />
+          <RulesVersionCard pinned={ruleSet} onPin={onPin} />
+        </TabPanel>
+        <TabPanel value="export" keepMounted>
+          <ExportPanel result={result} ruleSet={ruleSet} scenarioLabel={scenarioLabel} />
+        </TabPanel>
+      </Tabs>
     </section>
   );
 });

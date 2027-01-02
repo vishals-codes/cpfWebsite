@@ -1,6 +1,6 @@
 /**
  * A way down to the inputs on narrow screens, where the headline comes first
- * and the inputs sit below it. From `lg` the inputs are beside the results, so
+ * and the inputs sit below it. From `lg` they follow within a screen or so, and
  * the link is not shown.
  *
  * A real link, so it is announced and behaves as one, but it moves focus
@@ -22,7 +22,7 @@ export function JumpToInputs() {
         // Already scrolled; focusing must not scroll a second time.
         target.focus({ preventScroll: true });
       }}
-      className="flex h-9.5 items-center text-sm font-medium text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent lg:hidden"
+      className="flex h-8 items-center text-sm font-medium text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent lg:hidden"
     >
       Jump to inputs
     </a>

@@ -5,8 +5,10 @@ obvious from the code. Read this before adding a component or a colour.
 
 ## Principles
 
-1. **The interface is neutral; colour belongs to data.** Buttons, links, focus
-   rings and chrome use ink and line tokens. A saturated primary button would
+1. **The interface is quiet; colour belongs to data.** Surfaces are near-neutral
+   with a trace of warmth and must never read as a colour. Buttons and chrome
+   use ink and line tokens. The chart is the one bright thing on the page, so
+   the account figures carry its swatches and no fill. Cards have no outline. A saturated primary button would
    compete with the chart in every screenshot of the tool.
 2. **Projection language sits with the figure.** The framing constraint is not
    a footer disclaimer. `Callout`, `StatTile` context lines and the
@@ -41,13 +43,13 @@ info tip). WCAG 1.4.11 asks 3:1 there:
 
 | `--line-control` | `surface` | `canvas` | `surface-2` |
 | ---------------- | --------- | -------- | ----------- |
-| Light `#898780`  | 3.50:1    | 3.29:1   | 3.13:1      |
-| Dark `#72706a`   | 3.52:1    | 3.75:1   | 3.18:1      |
+| Light `#848078`  | 3.87:1    | 3.64:1   | 3.42:1      |
+| Dark `#787570`   | 3.76:1    | 4.05:1   | 3.38:1      |
 
-On `surface-3`, which a secondary button shows only while pressed, it is 2.85:1
-light and 2.79:1 dark. `line` and `line-strong` are decorative and exempt.
+On `surface-3`, which a secondary button shows only while pressed, it is 3.04:1
+light and 2.88:1 dark. `line` and `line-strong` are decorative and exempt.
 
-In SVG and Recharts props, use the raw variables (`var(--series-oa)`) via
+In SVG, use the raw variables (`var(--series-oa)`) via
 `src/theme/series.ts` — never a hex value, never an index into an array.
 
 ## Text sizes
@@ -58,9 +60,16 @@ Three sizes for running text and labels. Add no others.
 | ---- | -------------------------------- | -------------------------------------- |
 | 12px | `text-[0.75rem]`, `text-xs`      | Captions, hints, source chips, ticks   |
 | 14px | `text-[0.875rem]`, `text-sm`     | Labels, rows, controls, secondary text |
-| 15px | `text-[0.9375rem]`, body default | Body copy and card titles              |
+| 15px | `text-[0.9375rem]`, body default | Body copy and subheadings              |
 
-Headings and headline figures are larger and sit outside this scale. The one
+The typeface is Figtree (SIL Open Font License), one variable file served from
+`src/assets/fonts`. Never load a font from another host: it would report every
+visit to that host.
+
+Two weights, 400 and 500: hierarchy comes from size and ink, not from bold.
+Letter spacing stays at zero below 40px. Inputs and default buttons are 40px tall.
+
+Card titles are 18px. Headings and headline figures are larger and sit outside this scale. The one
 smaller mark is the "?" inside `InfoTip`, which is drawn as an icon.
 
 Visible dates are in words: `1 January 2026` (`formatEffectiveDate`) or
@@ -122,22 +131,33 @@ container with a sticky first column; the page body never scrolls sideways.
 
 ## Page layout
 
-The projection page (`src/pages/ProjectionPage.tsx`) has three regions. Their
-DOM order is fixed, and is the order at 360px, the reading order and the
-focus order at every width:
+The projection page (`src/pages/ProjectionPage.tsx`) is one column at every
+width, so there is one scroll, and the visual, reading and focus orders are the
+same:
 
-1. **Headline figures.** The answer first: the spec's thirty-second criterion
-   is met by a projection already on screen above the fold, not by a form.
-2. **Inputs.** What produced the answer, directly beneath it, so the figures
-   and the assumptions behind them are never more than a scroll apart.
-3. **Results.** Chart, timeline and assumptions panel, which need width.
+1. **Stage** (`Stage.tsx`). The answer first: the total and the four accounts at
+   one age, the chart, and the slider that moves that age. Dragging the slider,
+   pointing at the chart or pressing an event button changes all of them
+   together. It opens at the end of the projection, which the title promises.
+2. **Inputs.** Age, salary, growth and housing plan in one row of sliders
+   directly beneath the chart. Home fields open only with a loan.
+3. **Detail.** Everything else in tabs, one topic at a time. Unselected tabs stay
+   mounted but hidden (`TabPanel keepMounted`), so links into them work and the
+   framing tests still read their text.
 
-From `lg`, grid areas move the inputs into a left column beside the headline
-and results. The column is pinned only while the whole panel fits the window
-(`usePinWhenFits`); otherwise it scrolls with the page. It never has a scroll of
-its own, which hid fields below the fold. The cost is that on a short window the
-inputs leave the screen further down the results. Only grid areas change; the DOM order does not, so focus
-and screen-reader order never diverge from what the layout implies.
+One scenario is a stacked chart, whose top edge is the total; the account
+figures above it are its legend. Each band is a light tint with a 2px line on
+top. Events are unnamed dots on the total; the marker's label names one when it
+gets there. Keep names, numbers and rules for events off the plot. Two scenarios
+are drawn as lines, because two stacks would hide each other.
+
+Charts are SVG drawn with visx (`Plot` for the axes and pointer, `LinePlot` and
+`StackPlot` on top). Curves flow to new values and the marker glides; under
+reduced motion both change at once.
+
+An earlier layout put the inputs in a column beside a stack of result cards.
+Feedback was that two long columns showed everything at once. Do not add a
+second column of content, or a card outside the tabs, without a reason.
 
 The page opens on a projection of the default form values
 (`DEFAULT_FORM` in `src/pages/projection/form.ts`) rather than an empty form,
@@ -196,6 +216,7 @@ export content there, not in an exporter.
 | `SourceLink`                                                         | `ui/SourceLink.tsx`       | Per-figure attribution; `subject` names it   |
 | `VisuallyHidden`, `LiveRegion`, `Skeleton`, `DefinitionList`, `Kbd`  | `ui/Misc.tsx`             |                                              |
 | `ChartFrame`                                                         | `chart/ChartFrame.tsx`    | Title, summary, legend, chart/table views    |
+| `Plot`, `LinePlot`                                                   | `chart/`                  | Axes and pointer; lines with a tooltip       |
 | `Legend`, `ChartTooltip`, `ChartTextures`, chart theme               | `chart/`                  |                                              |
 | `AppShell`, `Container`                                              | `layout/AppShell.tsx`     | Skip link, header, footer                    |
 | `RulesStamp`, `ThemeToggle`                                          | `layout/`                 |                                              |
