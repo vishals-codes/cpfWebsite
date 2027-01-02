@@ -92,7 +92,8 @@ describe.each(Object.entries(STATES))('%s', (_, state) => {
       await user.click(tab);
       expect(await violations(baseElement), tab.textContent ?? '').toEqual([]);
     }
-  });
+    // Six axe runs: under 2s on a laptop, over the default 5s on a CI machine.
+  }, 30_000);
 
   // A screen reader can list links away from the figures beside them, so each
   // name must say which figure it is for (KAN-75).

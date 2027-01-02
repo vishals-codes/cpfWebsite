@@ -1,5 +1,6 @@
 {
-  "name": "cpf-projection",
+  // Must match the Worker's name in the Cloudflare dashboard, or its builds fail.
+  "name": "cpfwebsite",
   "compatibility_date": "2027-01-01",
   "assets": {
     "directory": "./dist",
